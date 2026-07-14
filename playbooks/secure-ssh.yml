@@ -1,0 +1,59 @@
+---
+- name: Secure SSH with key authentication
+  hosts: all
+  become: true
+
+  vars:
+    devops_user: devops
+
+  tasks:
+
+    - name: Ensure .ssh directory exists
+      file:
+        path: "/home/{{ devops_user }}/.ssh"
+        state: directory
+        owner: "{{ devops_user }}"
+        group: "{{ devops_user }}"
+        mode: "0700"
+
+    - name: Debug public key
+      debug:
+        msg: "{{ lookup('file', playbook_dir + '/../files/devops.pub') }}"
+
+    - name: Install public SSH key
+      ansible.posix.authorized_key:
+        user: "{{ devops_user }}"
+        state: present
+        key: "{{ lookup('file', playbook_dir + '/../files/devops.pub') }}"
+
+    - name: Set permissions on authorized_keys
+      file:
+        path: "/home/{{ devops_user }}/.ssh/authorized_keys"
+        owner: "{{ devops_user }}"
+        group: "{{ devops_user }}"
+        mode: "0600"
+
+    - name: Disable SSH password authentication
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        backup: true
+
+    - name: Disable challenge-response authentication
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?ChallengeResponseAuthentication'
+        line: 'ChallengeResponseAuthentication no'
+
+    - name: Enable public key authentication
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PubkeyAuthentication'
+        line: 'PubkeyAuthentication yes'
+
+    - name: Restart SSH service (Debian/Ubuntu)
+      service:
+        name: ssh
+        state: restarted
+      when: ansible_facts.os_family == "Debian"
