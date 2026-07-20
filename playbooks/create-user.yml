@@ -2,7 +2,8 @@
 - name: Create a DevOps user
   hosts: all
   become: true
-
+  vars_files:
+    - ../secret.yml
   vars:
     devops_user: devops
     admin_group: "{{ 'sudo' if ansible_facts['os_family'] == 'Debian' else 'wheel' }}"
@@ -20,7 +21,7 @@
     - name: Set password for devops user
       ansible.builtin.user:
         name: "{{ devops_user }}"
-        password: "{{ 'devops_password' | password_hash('sha512') }}"
+        password: "{{ devops_password  | password_hash('sha512')  }}"
 
     - name: Add devops user to administrator group
       ansible.builtin.user:
